@@ -342,7 +342,9 @@ def dashboard():
         Membre.date_inscription >= datetime.combine(debut_mois, datetime.min.time()),
     ).count()
 
-    absents = absents_trois_dimanches()
+    analyse_pred = analyser_absences_et_prediction()
+    predictions = analyse_pred["membres_cibles"]
+    absents = [item["membre"] for item in predictions]
 
     labels_graph = []
     valeurs_graph = []
@@ -355,20 +357,27 @@ def dashboard():
         "dimanche_actuel": c_dim_actuel,
         "dimanche_dernier": c_dim_prec,
         "nouveaux_mois": nouveaux_mois,
-        "absents_3_dim": len(absents),
+        "absents_2_dim": analyse_pred["nb_absents_2_dimanches"],
+        "absents_3_dim": analyse_pred["nb_absents_3_dimanches"],
+        "absents_2_ou_3_dim": analyse_pred["nb_cibles_2_ou_3_dimanches"],
+        "nb_sur_suivi": analyse_pred["nb_sur_suivi"],
+        "presents_dim_actuel": analyse_pred["presents_dim_actuel"],
+        "presents_derniere_semaine": analyse_pred["presents_derniere_semaine"],
         "membres_total": Membre.query.count(),
     }
     return render_template(
         "dashboard.html",
         stats=stats,
         absents=absents,
+        predictions=predictions,
+        analyse_pred=analyse_pred,
         labels_graph=labels_graph,
         valeurs_graph=valeurs_graph,
         d0=d0,
         d_prec=d_prec,
+        horaires_eglise=HORAIRES_EGLISE,
+        statut_actuel=statut_programme_actuel(),
     )
-
-
 @app.route("/admin", methods=["GET", "POST"])
 @roles_required("Pasteur")
 def admin():
