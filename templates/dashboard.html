@@ -11,13 +11,56 @@
     <div class="stat"><span>Total Dimanche ({{ d0.strftime('%d/%m') }})</span><strong>{{ stats.dimanche_actuel }}</strong></div>
     <div class="stat"><span>Dimanche Dernier ({{ d_prec.strftime('%d/%m') }})</span><strong>{{ stats.dimanche_dernier }}</strong></div>
     <div class="stat"><span>Nouveaux ce mois</span><strong>{{ stats.nouveaux_mois }}</strong></div>
+    <div class="stat"><span>Sur suivi</span><strong>{{ stats.nb_sur_suivi }}</strong></div>
+    <div class="stat"><span>Absents 2 dimanches</span><strong>{{ stats.absents_2_dim }}</strong></div>
     <div class="stat"><span>Absents 3 dimanches</span><strong>{{ stats.absents_3_dim }}</strong></div>
+    <div class="stat"><span>Presents Dimanche (scans)</span><strong>{{ stats.presents_dim_actuel }}</strong></div>
+    <div class="stat"><span>Presents derniere Jeu/Ven</span><strong>{{ stats.presents_derniere_semaine }}</strong></div>
     <div class="stat"><span>Total Base Membres</span><strong>{{ stats.membres_total }}</strong></div>
   </div>
 </div>
 
 <div class="card">
-  <h3>Programme hebdomadaire (Cultes & Reception Pasteur)</h3>
+  <h3>Prediction &amp; Suivi automatique (Dimanches 2-3 vs Semaine Jeudi/Vendredi)</h3>
+  <p>
+    Critere strict : <strong>2 ou 3 dimanches d'absence</strong>.
+    Semaine analysee sur les <strong>{{ analyse_pred.dates_semaine_analysees|length }}</strong> dernieres seances de <strong>Jeudi et Vendredi</strong>.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Identite</th>
+        <th>Abs. Dimanches</th>
+        <th>Abs. Semaine (Jeu/Ven)</th>
+        <th>Suivi</th>
+        <th>Prediction risque</th>
+        <th>Analyse / Motif</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in predictions %}
+      {% set m = item.membre %}
+      <tr>
+        <td><strong>{{ m.code_membre }}</strong></td>
+        <td>{{ m.nom }} {{ m.postnom or '' }} {{ m.prenom }}</td>
+        <td><strong>{{ item.absences_dimanche }} dim.</strong></td>
+        <td>{{ item.absences_semaine }} / {{ item.nb_seances_semaine }}</td>
+        <td>{% if item.en_suivi %}<span class="badge">Sur suivi</span>{% else %}A suivre{% endif %}</td>
+        <td><strong>{{ item.niveau_risque }} ({{ item.probabilite_decrochage_pct }}%)</strong></td>
+        <td>{{ item.motif_prediction }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7">Aucun membre actuellement a 2 ou 3 dimanches d'absence consecutifs.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Programme hebdomadaire (Cultes &amp; Reception Pasteur)</h3>
   <p><strong>Reception du Pasteur :</strong> {{ horaires_eglise.reception_pasteur }}</p>
   <table>
     <thead>
@@ -42,34 +85,6 @@
 <div class="card">
   <h3>Graphique des presences (6 derniers dimanches)</h3>
   <canvas id="chartPresences" height="90"></canvas>
-</div>
-
-<div class="card">
-  <h3>Liste des absents depuis 3 dimanches ({{ absents|length }})</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Code</th>
-        <th>Identite</th>
-        <th>Telephone</th>
-        <th>Quartier</th>
-        <th>Type</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for a in absents %}
-      <tr>
-        <td><strong>{{ a.code_membre }}</strong></td>
-        <td>{{ a.nom }} {{ a.postnom or '' }} {{ a.prenom }}</td>
-        <td>{{ a.telephone or '-' }}</td>
-        <td>{{ a.quartier or '-' }}</td>
-        <td><span class="badge">{{ a.type_membre }}</span></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5">Aucun absent sur 3 dimanches consecutifs.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
 </div>
 
 <script>

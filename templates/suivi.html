@@ -34,16 +34,41 @@
 </div>
 
 <div class="card">
-  <h3>Membres absents depuis 3 dimanches ({{ absents|length }})</h3>
-  {% if absents %}
-    <div style="display:flex; flex-wrap:wrap; gap:8px;">
-      {% for a in absents %}
-        <span class="badge">{{ a.prenom }} {{ a.nom }} ({{ a.code_membre }})</span>
+  <h3>Membres cibles (2 ou 3 dimanches d'absence) &amp; Prediction ({{ predictions|length }})</h3>
+  <p>
+    Sur suivi : <strong>{{ analyse_pred.nb_sur_suivi }}</strong> |
+    Absents 2 dim. : <strong>{{ analyse_pred.nb_absents_2_dimanches }}</strong> |
+    Absents 3 dim. : <strong>{{ analyse_pred.nb_absents_3_dimanches }}</strong>
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Identite</th>
+        <th>Abs. Dimanches</th>
+        <th>Abs. Semaine (Jeu/Ven)</th>
+        <th>Suivi</th>
+        <th>Prediction risque</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in predictions %}
+      {% set m = item.membre %}
+      <tr>
+        <td><strong>{{ m.code_membre }}</strong></td>
+        <td>{{ m.nom }} {{ m.postnom or '' }} {{ m.prenom }}</td>
+        <td><strong>{{ item.absences_dimanche }} dim.</strong></td>
+        <td>{{ item.absences_semaine }} / {{ item.nb_seances_semaine }}</td>
+        <td>{% if item.en_suivi %}<span class="badge">Sur suivi</span>{% else %}A suivre{% endif %}</td>
+        <td><strong>{{ item.niveau_risque }} ({{ item.probabilite_decrochage_pct }}%)</strong></td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="6">Aucun membre a 2 ou 3 dimanches d'absence consecutifs.</td>
+      </tr>
       {% endfor %}
-    </div>
-  {% else %}
-    <p style="color:#64748b; margin:0;">Aucun membre absent sur les 3 derniers dimanches.</p>
-  {% endif %}
+    </tbody>
+  </table>
 </div>
 
 <div class="card">
