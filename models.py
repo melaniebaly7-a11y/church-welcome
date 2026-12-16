@@ -13,7 +13,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
 
-# TABLE 1 : Utilisateurs (identifiant principal + e-mail facultatif)
+# TABLE 1 : Utilisateurs
 class Utilisateur(db.Model):
     __tablename__ = "utilisateurs"
     id = db.Column(db.Integer, primary_key=True)
@@ -93,7 +93,7 @@ def assurer_pasteur_par_defaut():
             nom_complet="Pasteur Principal",
             identifiant="pasteur",
             email=None,
-            mot_de_passe=generate_password_hash("Admin1234!"),
+            mot_de_passe=generate_password_hash("admin1234!"),
             role="Pasteur",
             actif=True,
         )
