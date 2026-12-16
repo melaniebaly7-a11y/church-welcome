@@ -6,7 +6,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import qrcode
-from models import db, Utilisateur, Membre, Presence, Culte, PlanningAccueil, Suivi
+from models import db, Utilisateur, Membre, Presence, Culte, PlanningAccueil, Suivi, assurer_pasteur_par_defaut
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 
@@ -18,6 +18,9 @@ app.config["UPLOAD_FOLDER"] = os.path.join(basedir, "static", "uploads")
 app.config["QR_FOLDER"] = os.path.join(basedir, "static", "qrcodes")
 
 db.init_app(app)
+
+with app.app_context():
+    assurer_pasteur_par_defaut()
 
 HORAIRES_EGLISE = {
     "reception_pasteur": "Mercredi : 10h00 - 14h00",
@@ -208,9 +211,9 @@ def login():
     if "user_id" in session:
         return redirect(url_for("dashboard"))
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
+        identifiant = request.form.get("identifiant", "").strip().lower()
         mot_de_passe = request.form.get("mot_de_passe", "")
-        user = Utilisateur.query.filter_by(email=email).first()
+        user = Utilisateur.query.filter_by(identifiant=identifiant).first()
         if user and check_password_hash(user.mot_de_passe, mot_de_passe):
             if not user.actif:
                 flash("Votre compte est desactive. Contactez le Pasteur.", "danger")
@@ -220,7 +223,7 @@ def login():
             session["user_role"] = user.role
             flash(f"Bienvenue, {user.nom_complet} ({user.role}).", "success")
             return redirect(url_for("dashboard"))
-        flash("Email ou mot de passe incorrect.", "danger")
+        flash("Identifiant ou mot de passe incorrect.", "danger")
     return render_template("login.html")
 
 @app.route("/logout")
@@ -273,23 +276,54 @@ def dashboard():
 @app.route("/admin", methods=["GET", "POST"])
 @roles_required("Pasteur")
 def admin():
+    admin_actuel = db.session.get(Utilisateur, session.get("user_id"))
+
     if request.method == "POST":
         action = request.form.get("action")
-        if action == "create":
+
+        if action == "update_self":
+            if admin_actuel:
+                nouveau_nom = request.form.get("nom_complet", "").strip()
+                nouvel_id = request.form.get("identifiant", "").strip().lower()
+                nouvel_email = request.form.get("email", "").strip().lower()
+                nouveau_mdp = request.form.get("nouveau_mdp", "")
+
+                if not nouveau_nom or not nouvel_id:
+                    flash("Le nom complet et l'identifiant sont obligatoires.", "danger")
+                else:
+                    doublon = Utilisateur.query.filter(
+                        Utilisateur.identifiant == nouvel_id,
+                        Utilisateur.id != admin_actuel.id,
+                    ).first()
+                    if doublon:
+                        flash("Cet identifiant est deja utilise par un autre compte.", "danger")
+                    else:
+                        admin_actuel.nom_complet = nouveau_nom
+                        admin_actuel.identifiant = nouvel_id
+                        admin_actuel.email = nouvel_email or None
+                        if nouveau_mdp.strip():
+                            admin_actuel.mot_de_passe = generate_password_hash(nouveau_mdp)
+                        db.session.commit()
+                        session["user_nom"] = admin_actuel.nom_complet
+                        flash("Vos identifiants administrateur ont ete mis a jour.", "success")
+
+        elif action == "create":
             nom_complet = request.form.get("nom_complet", "").strip()
+            identifiant = request.form.get("identifiant", "").strip().lower()
             email = request.form.get("email", "").strip().lower()
             mot_de_passe = request.form.get("mot_de_passe", "")
             role = request.form.get("role", "Accueillant")
             if role not in ("Pasteur", "Responsable Accueil", "Accueillant"):
                 role = "Accueillant"
-            if not nom_complet or not email or not mot_de_passe:
-                flash("Tous les champs sont obligatoires.", "danger")
-            elif Utilisateur.query.filter_by(email=email).first():
-                flash("Cet email existe deja.", "danger")
+            if not nom_complet or not identifiant or not mot_de_passe:
+                flash("Nom, identifiant et mot de passe sont obligatoires.", "danger")
+            elif Utilisateur.query.filter_by(identifiant=identifiant).first():
+                flash("Cet identifiant existe deja.", "danger")
             else:
                 nouveau = Utilisateur(
                     nom_complet=nom_complet,
-                    email=email,
+                    identifiant=identifiant,
+                    email=email or None,
                     mot_de_passe=generate_password_hash(mot_de_passe),
                     role=role,
                     actif=True,
@@ -297,6 +331,38 @@ def admin():
                 db.session.add(nouveau)
                 db.session.commit()
                 flash("Compte utilisateur cree.", "success")
+
+        elif action == "edit_identifiant":
+            user_id = request.form.get("user_id", type=int)
+            nouvel_id = request.form.get("identifiant", "").strip().lower()
+            cible = db.session.get(Utilisateur, user_id)
+            if cible and nouvel_id:
+                existant = Utilisateur.query.filter(Utilisateur.identifiant == nouvel_id, Utilisateur.id != cible.id).first()
+                if existant:
+                    flash("Cet identifiant est deja utilise.", "danger")
+                else:
+                    cible.identifiant = nouvel_id
+                    db.session.commit()
+                    flash("Identifiant mis a jour.", "success")
+
+        elif action == "edit_email":
+            user_id = request.form.get("user_id", type=int)
+            nouvel_email = request.form.get("email", "").strip().lower()
+            cible = db.session.get(Utilisateur, user_id)
+            if cible:
+                cible.email = nouvel_email or None
+                db.session.commit()
+                flash("E-mail mis a jour.", "success")
+
+        elif action == "reset_password":
+            user_id = request.form.get("user_id", type=int)
+            nouveau_mdp = request.form.get("nouveau_mdp", "")
+            cible = db.session.get(Utilisateur, user_id)
+            if cible and nouveau_mdp:
+                cible.mot_de_passe = generate_password_hash(nouveau_mdp)
+                db.session.commit()
+                flash(f"Mot de passe mis a jour pour {cible.identifiant}.", "success")
+
         elif action == "toggle":
             user_id = request.form.get("user_id", type=int)
             cible = db.session.get(Utilisateur, user_id)
@@ -307,6 +373,7 @@ def admin():
                     cible.actif = not cible.actif
                     db.session.commit()
                     flash("Statut du compte mis a jour.", "success")
+
         elif action == "role":
             user_id = request.form.get("user_id", type=int)
             nouveau_role = request.form.get("role")
@@ -315,10 +382,11 @@ def admin():
                 cible.role = nouveau_role
                 db.session.commit()
                 flash("Role mis a jour.", "success")
+
         return redirect(url_for("admin"))
 
     utilisateurs = Utilisateur.query.order_by(Utilisateur.id.asc()).all()
-    return render_template("admin.html", utilisateurs=utilisateurs)
+    return render_template("admin.html", utilisateurs=utilisateurs, admin_actuel=admin_actuel)
 
 @app.route("/membres", methods=["GET", "POST"])
 @login_required
@@ -660,5 +728,5 @@ def rapports():
 
 if __name__ == "__main__":
     with app.app_context():
-        db.create_all()
+        assurer_pasteur_par_defaut()
     app.run(debug=True, host="0.0.0.0", port=5000)

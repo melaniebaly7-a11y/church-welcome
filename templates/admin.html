@@ -2,7 +2,34 @@
 {% block title %}Administration{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>Administration - Gestion des comptes</h2>
+  <h2>Mon compte administrateur (personnalisation complete)</h2>
+  <p>Modifie ici ton nom, ton identifiant de connexion, ton e-mail (facultatif) ou ton mot de passe au moment de la presentation.</p>
+  <form method="post" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
+    <input type="hidden" name="action" value="update_self">
+    <div>
+      <label>Nom complet</label><br>
+      <input type="text" name="nom_complet" value="{{ admin_actuel.nom_complet }}" required style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Identifiant de connexion</label><br>
+      <input type="text" name="identifiant" value="{{ admin_actuel.identifiant }}" required style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>E-mail (facultatif)</label><br>
+      <input type="text" name="email" value="{{ admin_actuel.email or '' }}" placeholder="facultatif" style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Nouveau mot de passe (laisser vide pour garder l'actuel)</label><br>
+      <input type="password" name="nouveau_mdp" placeholder="Optionnel" style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <button type="submit" style="width:100%;">Enregistrer mes identifiants</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Creer un compte utilisateur</h2>
   <form method="post" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end;">
     <input type="hidden" name="action" value="create">
     <div>
@@ -10,8 +37,12 @@
       <input type="text" name="nom_complet" required>
     </div>
     <div>
-      <label>Email</label><br>
-      <input type="email" name="email" required>
+      <label>Identifiant</label><br>
+      <input type="text" name="identifiant" placeholder="ex: accueil1" required>
+    </div>
+    <div>
+      <label>E-mail (facultatif)</label><br>
+      <input type="text" name="email" placeholder="facultatif">
     </div>
     <div>
       <label>Mot de passe</label><br>
@@ -36,10 +67,12 @@
       <tr>
         <th>ID</th>
         <th>Nom complet</th>
-        <th>Email</th>
+        <th>Identifiant</th>
+        <th>E-mail (facultatif)</th>
+        <th>Mot de passe</th>
         <th>Role</th>
         <th>Statut</th>
-        <th>Actions</th>
+        <th>Activer / Desactiver</th>
       </tr>
     </thead>
     <tbody>
@@ -47,7 +80,30 @@
       <tr>
         <td>{{ u.id }}</td>
         <td>{{ u.nom_complet }}</td>
-        <td>{{ u.email }}</td>
+        <td>
+          <form method="post" style="display: inline-flex; gap: 6px;">
+            <input type="hidden" name="action" value="edit_identifiant">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <input type="text" name="identifiant" value="{{ u.identifiant }}" style="width: 110px;">
+            <button type="submit" class="secondary">OK</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" style="display: inline-flex; gap: 6px;">
+            <input type="hidden" name="action" value="edit_email">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <input type="text" name="email" value="{{ u.email or '' }}" placeholder="facultatif" style="width: 130px;">
+            <button type="submit" class="secondary">OK</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" style="display: inline-flex; gap: 6px;">
+            <input type="hidden" name="action" value="reset_password">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <input type="password" name="nouveau_mdp" placeholder="Nouveau mdp" style="width: 110px;">
+            <button type="submit">Changer</button>
+          </form>
+        </td>
         <td>
           <form method="post" style="display: inline-flex; gap: 6px;">
             <input type="hidden" name="action" value="role">
@@ -57,7 +113,7 @@
               <option value="Responsable Accueil" {% if u.role == 'Responsable Accueil' %}selected{% endif %}>Responsable Accueil</option>
               <option value="Accueillant" {% if u.role == 'Accueillant' %}selected{% endif %}>Accueillant</option>
             </select>
-            <button type="submit" class="secondary">Changer</button>
+            <button type="submit" class="secondary">OK</button>
           </form>
         </td>
         <td>{{ "Actif" if u.actif else "Desactive" }}</td>
