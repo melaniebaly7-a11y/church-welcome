@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import qrcode
 from models import db, Utilisateur, Membre, Presence, Culte, PlanningAccueil, Suivi, assurer_pasteur_par_defaut
+from analytics_prediction import analyser_absences_et_prediction
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 
@@ -194,13 +195,8 @@ def dernier_dimanche(ref_date=None):
 
 
 def absents_trois_dimanches(ref_date=None):
-    d0 = dernier_dimanche(ref_date)
-    dimanches = [d0, d0 - timedelta(days=7), d0 - timedelta(days=14)]
-    presents_ids = {
-        p.membre_id for p in Presence.query.filter(Presence.date_culte.in_(dimanches)).all()
-    }
-    membres_actifs = Membre.query.filter(Membre.type_membre != "Visiteur").all()
-    return [m for m in membres_actifs if m.id not in presents_ids]
+    analyse = analyser_absences_et_prediction(ref_date=ref_date)
+    return [item["membre"] for item in analyse["membres_cibles"]]
 
 
 def calculer_borne_periode(periode, date_ref):
@@ -924,7 +920,9 @@ def suivi():
     membres_all = Membre.query.order_by(Membre.nom.asc(), Membre.prenom.asc()).all()
     absents = absents_trois_dimanches()
     suivis = Suivi.query.order_by(Suivi.date_suivi.desc(), Suivi.id.desc()).all()
-    return render_template("suivi.html", membres_all=membres_all, absents=absents, suivis=suivis)
+    analyse_pred = analyser_absences_et_prediction()
+    predictions = analyse_pred["membres_cibles"]
+    return render_template("suivi.html", membres_all=membres_all, absents=absents, predictions=predictions, analyse_pred=analyse_pred, suivis=suivis)
 
 
 @app.route("/rapports")
