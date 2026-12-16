@@ -1,0 +1,18 @@
+﻿{% extends "base.html" %}
+{% block title %}Connexion - Accueil Eglise{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 420px; margin: 40px auto;">
+  <h2>Connexion</h2>
+  <form method="post">
+    <p>
+      <label>Email</label><br>
+      <input type="email" name="email" required style="width: 100%; box-sizing: border-box;">
+    </p>
+    <p>
+      <label>Mot de passe</label><br>
+      <input type="password" name="mot_de_passe" required style="width: 100%; box-sizing: border-box;">
+    </p>
+    <button type="submit" style="width: 100%;">Se connecter</button>
+  </form>
+</div>
+{% endblock %}

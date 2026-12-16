@@ -1,0 +1,9 @@
+﻿venv/
+__pycache__/
+*.pyc
+instance/
+*.db
+static/uploads/*
+static/qrcodes/*
+!static/uploads/.gitkeep
+!static/qrcodes/.gitkeep

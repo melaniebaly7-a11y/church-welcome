@@ -1,0 +1,76 @@
+﻿{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Administration - Gestion des comptes</h2>
+  <form method="post" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end;">
+    <input type="hidden" name="action" value="create">
+    <div>
+      <label>Nom complet</label><br>
+      <input type="text" name="nom_complet" required>
+    </div>
+    <div>
+      <label>Email</label><br>
+      <input type="email" name="email" required>
+    </div>
+    <div>
+      <label>Mot de passe</label><br>
+      <input type="password" name="mot_de_passe" required>
+    </div>
+    <div>
+      <label>Role</label><br>
+      <select name="role">
+        <option value="Accueillant">Accueillant</option>
+        <option value="Responsable Accueil">Responsable Accueil</option>
+        <option value="Pasteur">Pasteur</option>
+      </select>
+    </div>
+    <button type="submit">Creer le compte</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Comptes existants</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nom complet</th>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Statut</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in utilisateurs %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.nom_complet }}</td>
+        <td>{{ u.email }}</td>
+        <td>
+          <form method="post" style="display: inline-flex; gap: 6px;">
+            <input type="hidden" name="action" value="role">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <select name="role">
+              <option value="Pasteur" {% if u.role == 'Pasteur' %}selected{% endif %}>Pasteur</option>
+              <option value="Responsable Accueil" {% if u.role == 'Responsable Accueil' %}selected{% endif %}>Responsable Accueil</option>
+              <option value="Accueillant" {% if u.role == 'Accueillant' %}selected{% endif %}>Accueillant</option>
+            </select>
+            <button type="submit" class="secondary">Changer</button>
+          </form>
+        </td>
+        <td>{{ "Actif" if u.actif else "Desactive" }}</td>
+        <td>
+          <form method="post" style="display: inline;">
+            <input type="hidden" name="action" value="toggle">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <button type="submit">{{ "Desactiver" if u.actif else "Activer" }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

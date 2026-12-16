@@ -1,0 +1,114 @@
+﻿{% extends "base.html" %}
+{% block title %}Gestion des Membres{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Ajouter un membre</h2>
+  <form method="post" enctype="multipart/form-data" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end;">
+    <div>
+      <label>Nom *</label><br>
+      <input type="text" name="nom" required style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Postnom</label><br>
+      <input type="text" name="postnom" style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Prenom *</label><br>
+      <input type="text" name="prenom" required style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Sexe *</label><br>
+      <select name="sexe" style="width:100%; box-sizing:border-box;">
+        <option value="M">Homme (M)</option>
+        <option value="F">Femme (F)</option>
+      </select>
+    </div>
+    <div>
+      <label>Telephone</label><br>
+      <input type="text" name="telephone" placeholder="+243..." style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Quartier</label><br>
+      <input type="text" name="quartier" style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Type *</label><br>
+      <select name="type_membre" id="type_membre" onchange="toggleParent()" style="width:100%; box-sizing:border-box;">
+        <option value="Membre">Membre</option>
+        <option value="Enfant">Enfant</option>
+        <option value="Visiteur">Visiteur</option>
+      </select>
+    </div>
+    <div id="parent_box" style="display:none;">
+      <label>Parent (obligatoire pour enfant)</label><br>
+      <select name="parent_id" style="width:100%; box-sizing:border-box;">
+        <option value="">-- Choisir un parent --</option>
+        {% for p in parents %}
+          <option value="{{ p.id }}">{{ p.code_membre }} - {{ p.nom }} {{ p.prenom }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Photo (facultative)</label><br>
+      <input type="file" name="photo" accept="image/*" style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <button type="submit" style="width:100%;">Enregistrer le membre</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+    <h2 style="margin:0;">Liste des membres ({{ membres|length }})</h2>
+    <form method="get" style="display:flex; gap:8px;">
+      <input type="text" name="q" value="{{ q }}" placeholder="Rechercher nom, code, tel...">
+      <button type="submit">Rechercher</button>
+      {% if q %}<a href="{{ url_for('membres') }}" class="btn secondary">Effacer</a>{% endif %}
+    </form>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Identite</th>
+        <th>Sexe</th>
+        <th>Telephone</th>
+        <th>Quartier</th>
+        <th>Type / Parent</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in membres %}
+      <tr>
+        <td><strong>{{ m.code_membre }}</strong></td>
+        <td>{{ m.nom }} {{ m.postnom or '' }} {{ m.prenom }}</td>
+        <td>{{ m.sexe }}</td>
+        <td>{{ m.telephone or '-' }}</td>
+        <td>{{ m.quartier or '-' }}</td>
+        <td>
+          <span class="badge">{{ m.type_membre }}</span>
+          {% if m.parent %}<br><small>Parent : {{ m.parent.nom }} {{ m.parent.prenom }}</small>{% endif %}
+          {% if m.enfants %}<br><small>{{ m.enfants|length }} enfant(s) rattache(s)</small>{% endif %}
+        </td>
+        <td style="white-space:nowrap;">
+          <a href="{{ url_for('carte_membre', membre_id=m.id) }}" class="btn">Voir la carte</a>
+          <a href="{{ url_for('modifier_membre', membre_id=m.id) }}" class="btn secondary">Modifier</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">Aucun membre enregistre.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+function toggleParent() {
+  const val = document.getElementById("type_membre").value;
+  document.getElementById("parent_box").style.display = (val === "Enfant") ? "block" : "none";
+}
+</script>
+{% endblock %}

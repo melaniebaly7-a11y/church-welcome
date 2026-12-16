@@ -1,0 +1,41 @@
+﻿{% extends "base.html" %}
+{% block title %}Modifier Membre{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px; margin:auto;">
+  <h2>Modifier {{ m.code_membre }}</h2>
+  <form method="post" enctype="multipart/form-data">
+    <p><label>Nom *</label><br><input type="text" name="nom" value="{{ m.nom }}" required style="width:100%;"></p>
+    <p><label>Postnom</label><br><input type="text" name="postnom" value="{{ m.postnom or '' }}" style="width:100%;"></p>
+    <p><label>Prenom *</label><br><input type="text" name="prenom" value="{{ m.prenom }}" required style="width:100%;"></p>
+    <p>
+      <label>Sexe</label><br>
+      <select name="sexe" style="width:100%;">
+        <option value="M" {% if m.sexe == 'M' %}selected{% endif %}>Homme (M)</option>
+        <option value="F" {% if m.sexe == 'F' %}selected{% endif %}>Femme (F)</option>
+      </select>
+    </p>
+    <p><label>Telephone</label><br><input type="text" name="telephone" value="{{ m.telephone or '' }}" style="width:100%;"></p>
+    <p><label>Quartier</label><br><input type="text" name="quartier" value="{{ m.quartier or '' }}" style="width:100%;"></p>
+    <p>
+      <label>Type</label><br>
+      <select name="type_membre" style="width:100%;">
+        <option value="Membre" {% if m.type_membre == 'Membre' %}selected{% endif %}>Membre</option>
+        <option value="Enfant" {% if m.type_membre == 'Enfant' %}selected{% endif %}>Enfant</option>
+        <option value="Visiteur" {% if m.type_membre == 'Visiteur' %}selected{% endif %}>Visiteur</option>
+      </select>
+    </p>
+    <p>
+      <label>Parent (si Enfant)</label><br>
+      <select name="parent_id" style="width:100%;">
+        <option value="">-- Aucun --</option>
+        {% for p in parents %}
+          <option value="{{ p.id }}" {% if m.parent_id == p.id %}selected{% endif %}>{{ p.code_membre }} - {{ p.nom }} {{ p.prenom }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    <p><label>Nouvelle photo (facultative)</label><br><input type="file" name="photo" accept="image/*"></p>
+    <button type="submit">Enregistrer les modifications</button>
+    <a href="{{ url_for('membres') }}" class="btn secondary">Retour</a>
+  </form>
+</div>
+{% endblock %}

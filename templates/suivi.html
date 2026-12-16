@@ -1,0 +1,103 @@
+﻿{% extends "base.html" %}
+{% block title %}Suivi Nouveaux & Absents{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Ajouter une fiche de suivi</h2>
+  <form method="post" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+    <div>
+      <label>Membre / Visiteur *</label><br>
+      <select name="membre_id" required>
+        {% for m in tous_membres %}
+          <option value="{{ m.id }}">{{ m.code_membre }} - {{ m.nom }} {{ m.prenom }} ({{ m.type_membre }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Statut *</label><br>
+      <select name="statut">
+        <option value="A appeler">A appeler</option>
+        <option value="Appele">Appele</option>
+        <option value="Revenu">Revenu</option>
+        <option value="Integre">Integre</option>
+      </select>
+    </div>
+    <div style="flex:1; min-width:220px;">
+      <label>Commentaire</label><br>
+      <input type="text" name="commentaire" placeholder="Notes d'appel ou de visite..." style="width:100%; box-sizing:border-box;">
+    </div>
+    <button type="submit">Ajouter</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Suivi actif ({{ suivis|length }})</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Personne</th>
+        <th>Telephone</th>
+        <th>Type</th>
+        <th>Mise a jour</th>
+        <th>Statut & Commentaire</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in suivis %}
+      <tr>
+        <td><strong>{{ s.membre.nom }} {{ s.membre.prenom }}</strong> ({{ s.membre.code_membre }})</td>
+        <td>{{ s.membre.telephone or '-' }}</td>
+        <td><span class="badge">{{ s.membre.type_membre }}</span></td>
+        <td>{{ s.date_suivi.strftime('%d/%m/%Y') }}</td>
+        <td>
+          <form method="post" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <input type="hidden" name="suivi_id" value="{{ s.id }}">
+            <select name="statut">
+              {% for st in ["A appeler", "Appele", "Revenu", "Integre"] %}
+                <option value="{{ st }}" {% if s.statut == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="commentaire" value="{{ s.commentaire or '' }}" placeholder="Commentaire...">
+            <button type="submit">Enregistrer</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Aucune fiche de suivi.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Absents depuis 3 dimanches ({{ absents|length }})</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Identite</th>
+        <th>Telephone</th>
+        <th>Action rapide</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in absents %}
+      <tr>
+        <td><strong>{{ a.code_membre }}</strong></td>
+        <td>{{ a.nom }} {{ a.prenom }}</td>
+        <td>{{ a.telephone or '-' }}</td>
+        <td>
+          <form method="post" style="display:inline;">
+            <input type="hidden" name="membre_id" value="{{ a.id }}">
+            <input type="hidden" name="statut" value="A appeler">
+            <input type="hidden" name="commentaire" value="Absent depuis 3 dimanches">
+            <button type="submit" class="secondary">Mettre "A appeler"</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">Aucun absent sur 3 dimanches.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

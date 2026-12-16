@@ -1,0 +1,121 @@
+﻿{% extends "base.html" %}
+{% block title %}Tableau de bord - Accueil Eglise{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Tableau de bord</h2>
+  <p>Connecte : <strong>{{ current_user.nom_complet }}</strong> ({{ current_user.role }})</p>
+  {% if statut_actuel %}
+    <div class="flash"><strong>En cours :</strong> {{ statut_actuel }}</div>
+  {% endif %}
+  <div class="grid">
+    <div class="stat"><span>Total Dimanche ({{ d0.strftime('%d/%m') }})</span><strong>{{ stats.dimanche_actuel }}</strong></div>
+    <div class="stat"><span>Dimanche Dernier ({{ d_prec.strftime('%d/%m') }})</span><strong>{{ stats.dimanche_dernier }}</strong></div>
+    <div class="stat"><span>Nouveaux ce mois</span><strong>{{ stats.nouveaux_mois }}</strong></div>
+    <div class="stat"><span>Absents 3 dimanches</span><strong>{{ stats.absents_3_dim }}</strong></div>
+    <div class="stat"><span>Total Base Membres</span><strong>{{ stats.membres_total }}</strong></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Programme hebdomadaire (Cultes & Reception Pasteur)</h3>
+  <p><strong>Reception du Pasteur :</strong> {{ horaires_eglise.reception_pasteur }}</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Jour</th>
+        <th>Horaire</th>
+        <th>Designation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in horaires_eglise.cultes %}
+      <tr>
+        <td><strong>{{ c.jour }}</strong></td>
+        <td>{{ c.horaire }}</td>
+        <td>{{ c.libelle }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Graphique des presences (6 derniers dimanches)</h3>
+  <canvas id="chartPresences" height="90"></canvas>
+</div>
+
+<div class="card">
+  <h3>Liste des absents depuis 3 dimanches ({{ absents|length }})</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Identite</th>
+        <th>Telephone</th>
+        <th>Quartier</th>
+        <th>Type</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in absents %}
+      <tr>
+        <td><strong>{{ a.code_membre }}</strong></td>
+        <td>{{ a.nom }} {{ a.postnom or '' }} {{ a.prenom }}</td>
+        <td>{{ a.telephone or '-' }}</td>
+        <td>{{ a.quartier or '-' }}</td>
+        <td><span class="badge">{{ a.type_membre }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Aucun absent sur 3 dimanches consecutifs.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+const labels = {{ labels_graph | tojson }};
+const valeurs = {{ valeurs_graph | tojson }};
+const canvas = document.getElementById("chartPresences");
+const ctx = canvas.getContext("2d");
+
+function dessinerGraphique() {
+  canvas.width = canvas.parentElement.clientWidth - 10;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const maxVal = Math.max(5, ...valeurs);
+  const padLeft = 36, padBottom = 28, padTop = 20, padRight = 16;
+  const chartW = w - padLeft - padRight;
+  const chartH = h - padTop - padBottom;
+
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.beginPath();
+  ctx.moveTo(padLeft, padTop);
+  ctx.lineTo(padLeft, h - padBottom);
+  ctx.lineTo(w - padRight, h - padBottom);
+  ctx.stroke();
+
+  const barW = Math.min(64, (chartW / labels.length) * 0.55);
+  const step = chartW / labels.length;
+
+  labels.forEach((lbl, idx) => {
+    const val = valeurs[idx] || 0;
+    const barH = (val / maxVal) * chartH;
+    const x = padLeft + idx * step + (step - barW) / 2;
+    const y = h - padBottom - barH;
+
+    ctx.fillStyle = "#1e3a8a";
+    ctx.fillRect(x, y, barW, barH);
+
+    ctx.fillStyle = "#1f2937";
+    ctx.font = "12px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(val, x + barW / 2, y - 5);
+    ctx.fillText(lbl, x + barW / 2, h - 10);
+  });
+}
+dessinerGraphique();
+window.addEventListener("resize", dessinerGraphique);
+</script>
+{% endblock %}

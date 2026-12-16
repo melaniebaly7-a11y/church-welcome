@@ -1,0 +1,61 @@
+﻿{% extends "base.html" %}
+{% block title %}Planning Accueil{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Planifier un service d'accueil</h2>
+  <form method="post" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+    <input type="hidden" name="action" value="add">
+    <div>
+      <label>Accueillant *</label><br>
+      <select name="utilisateur_id" required>
+        {% for u in accueillants %}
+          <option value="{{ u.id }}">{{ u.nom_complet }} ({{ u.role }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Date de service *</label><br>
+      <input type="date" name="date_service" value="{{ today_str }}" required>
+    </div>
+    <div>
+      <label>Poste d'accueil *</label><br>
+      <input type="text" name="poste_accueil" placeholder="Ex: Entree Principale, Enfants, VIP" required>
+    </div>
+    <button type="submit">Ajouter au planning</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Calendrier des services ({{ plannings|length }})</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Poste d'accueil</th>
+        <th>Accueillant</th>
+        <th>Role</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in plannings %}
+      <tr>
+        <td><strong>{{ p.date_service.strftime('%d/%m/%Y') }}</strong></td>
+        <td>{{ p.poste_accueil }}</td>
+        <td>{{ p.accueillant.nom_complet }}</td>
+        <td><span class="badge">{{ p.accueillant.role }}</span></td>
+        <td>
+          <form method="post" style="display:inline;">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="planning_id" value="{{ p.id }}">
+            <button type="submit" class="danger">Supprimer</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Aucun planning enregistre.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

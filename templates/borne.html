@@ -1,0 +1,161 @@
+﻿{% extends "base.html" %}
+{% block title %}Borne d'entree - Accueil Eglise{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Compteurs en direct (Aujourd'hui)</h2>
+  <div class="grid">
+    <div class="stat"><span>Hommes</span><strong id="cnt-hommes">{{ compteurs.hommes }}</strong></div>
+    <div class="stat"><span>Femmes</span><strong id="cnt-femmes">{{ compteurs.femmes }}</strong></div>
+    <div class="stat"><span>Enfants</span><strong id="cnt-enfants">{{ compteurs.enfants }}</strong></div>
+    <div class="stat"><span>Visiteurs</span><strong id="cnt-visiteurs">{{ compteurs.visiteurs }}</strong></div>
+    <div class="stat"><span>Total General</span><strong id="cnt-total">{{ compteurs.total }}</strong></div>
+  </div>
+  <div id="qr-feedback" style="margin-top:12px; font-weight:bold; color:#1e3a8a;"></div>
+</div>
+
+<div class="card">
+  <h2>Scanner QR Code / Saisir Code Membre</h2>
+  <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+    <button type="button" onclick="demarrerScanner()">Scanner QR (Camera)</button>
+    <button type="button" class="secondary" onclick="arreterScanner()">Arreter Camera</button>
+    <form method="post" style="display:flex; gap:8px; flex:1; min-width:240px;">
+      <input type="hidden" name="mode" value="QR">
+      <input type="text" id="qr-input" name="code_membre" placeholder="Code QR ou code (ex: EGL-00001)" style="flex:1;">
+      <button type="submit">Valider Code</button>
+    </form>
+  </div>
+  <div id="scanner-zone" style="display:none; margin-top:14px; max-width:420px;">
+    <video id="qr-video" style="width:100%; border:2px solid #1e3a8a; border-radius:8px;" playsinline></video>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Recherche rapide par nom</h2>
+  <form method="get" style="display:flex; gap:8px;">
+    <input type="text" name="q" value="{{ q }}" placeholder="Nom, postnom, prenom ou code..." style="flex:1;">
+    <button type="submit">Rechercher</button>
+    {% if q %}<a href="{{ url_for('borne') }}" class="btn secondary">Effacer</a>{% endif %}
+  </form>
+
+  {% if q %}
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Identite</th>
+        <th>Type</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in resultats %}
+      <tr>
+        <td><strong>{{ r.code_membre }}</strong></td>
+        <td>{{ r.nom }} {{ r.postnom or '' }} {{ r.prenom }}</td>
+        <td>{{ r.type_membre }}</td>
+        <td>
+          <form method="post" style="display:inline;">
+            <input type="hidden" name="membre_id" value="{{ r.id }}">
+            <input type="hidden" name="mode" value="Manuel">
+            <button type="submit">Pointer</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">Aucun resultat pour "{{ q }}".</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Dernieres arrivees aujourd'hui ({{ derniers|length }})</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Heure</th>
+        <th>Code</th>
+        <th>Nom & Prenom</th>
+        <th>Type</th>
+        <th>Mode</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in derniers %}
+      <tr>
+        <td>{{ p.heure_arrivee.strftime('%H:%M:%S') }}</td>
+        <td><strong>{{ p.membre.code_membre }}</strong></td>
+        <td>{{ p.membre.nom }} {{ p.membre.prenom }}</td>
+        <td>{{ p.membre.type_membre }}</td>
+        <td><span class="badge">{{ p.mode_enregistrement }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Aucune presence enregistree aujourd'hui.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+let streamActive = null;
+let scanTimer = null;
+
+function majCompteurs(c) {
+  if (!c) return;
+  document.getElementById("cnt-hommes").textContent = c.hommes;
+  document.getElementById("cnt-femmes").textContent = c.femmes;
+  document.getElementById("cnt-enfants").textContent = c.enfants;
+  document.getElementById("cnt-visiteurs").textContent = c.visiteurs;
+  document.getElementById("cnt-total").textContent = c.total;
+}
+
+function envoyerCodeQR(code) {
+  fetch("{{ url_for('api_pointage_qr') }}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: code })
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById("qr-feedback").textContent = data.message || "";
+    if (data.compteurs) majCompteurs(data.compteurs);
+  });
+}
+
+async function demarrerScanner() {
+  const zone = document.getElementById("scanner-zone");
+  const video = document.getElementById("qr-video");
+  zone.style.display = "block";
+  try {
+    streamActive = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = streamActive;
+    await video.play();
+    if ("BarcodeDetector" in window) {
+      const detector = new BarcodeDetector({ formats: ["qr_code"] });
+      scanTimer = setInterval(async () => {
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          const codes = await detector.detect(video);
+          if (codes.length > 0 && codes[0].rawValue) {
+            envoyerCodeQR(codes[0].rawValue);
+          }
+        }
+      }, 900);
+    } else {
+      document.getElementById("qr-feedback").textContent = "Camera active : utilisez un lecteur QR ou saisissez le code ci-dessus.";
+    }
+  } catch (e) {
+    document.getElementById("qr-feedback").textContent = "Camera indisponible : saisissez le code membre manuellement.";
+  }
+}
+
+function arreterScanner() {
+  if (scanTimer) clearInterval(scanTimer);
+  if (streamActive) {
+    streamActive.getTracks().forEach(t => t.stop());
+    streamActive = null;
+  }
+  document.getElementById("scanner-zone").style.display = "none";
+}
+</script>
+{% endblock %}

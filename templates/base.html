@@ -1,0 +1,212 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Accueil Eglise{% endblock %}</title>
+  <style>
+    :root {
+      --bg-warm: #fffaf2;
+      --surface: #ffffff;
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --accent-gold: #f59e0b;
+      --accent-gold-soft: #fef3c7;
+      --accent-coral: #f97316;
+      --accent-teal: #0d9488;
+      --success: #16a34a;
+      --warning-bg: #fffbeb;
+      --danger-bg: #ffe4e6;
+      --danger-text: #be123c;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #fde68a;
+    }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      margin: 0;
+      background: linear-gradient(180deg, #fffaf2 0%, #f0f9ff 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    nav {
+      background: linear-gradient(90deg, #0284c7 0%, #0d9488 55%, #f59e0b 100%);
+      color: #fff;
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.18);
+    }
+    nav a {
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+      margin-right: 10px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: background 0.2s ease;
+    }
+    nav a:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+    .user-pill {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: var(--surface);
+      padding: 22px;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+      border: 1px solid #e2e8f0;
+      margin-bottom: 18px;
+    }
+    .card h2, .card h3 {
+      margin-top: 0;
+      color: var(--primary-dark);
+    }
+    .flash {
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border-left: 5px solid var(--primary);
+      font-weight: 500;
+    }
+    .flash-success { background: #dcfce7; color: #15803d; border-left-color: var(--success); }
+    .flash-warning { background: var(--accent-gold-soft); color: #b45309; border-left-color: var(--accent-gold); }
+    .flash-danger { background: var(--danger-bg); color: var(--danger-text); border-left-color: var(--danger-text); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .stat {
+      background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.08);
+    }
+    .stat span {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .stat strong {
+      display: block;
+      font-size: 26px;
+      color: var(--primary-dark);
+      margin-top: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th {
+      background: linear-gradient(90deg, #e0f2fe 0%, #fef3c7 100%);
+      color: #0f172a;
+      font-weight: 700;
+    }
+    tr:nth-child(even) td {
+      background: #fcfdff;
+    }
+    input, select, button, .btn {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: 2px solid #38bdf8;
+      border-color: var(--primary);
+    }
+    button, .btn {
+      background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.22);
+    }
+    button:hover, .btn:hover {
+      filter: brightness(1.05);
+    }
+    button.secondary, .btn.secondary {
+      background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+    }
+    button.danger, .btn.danger {
+      background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+    }
+    .btn.whatsapp {
+      background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #b45309;
+    }
+    @media print {
+      nav, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body>
+  {% if current_user %}
+  <nav>
+    <div>
+      <a href="{{ url_for('dashboard') }}">Tableau de bord</a>
+      <a href="{{ url_for('membres') }}">Membres</a>
+      <a href="{{ url_for('borne') }}">Borne Accueil</a>
+      <a href="{{ url_for('visiteurs') }}">Visiteurs</a>
+      <a href="{{ url_for('planning') }}">Planning</a>
+      <a href="{{ url_for('suivi') }}">Suivi</a>
+      <a href="{{ url_for('rapports') }}">Rapports</a>
+      {% if current_user.role == 'Pasteur' %}
+        <a href="{{ url_for('admin') }}">Administration</a>
+      {% endif %}
+    </div>
+    <div>
+      <span class="user-pill">{{ current_user.nom_complet }} • {{ current_user.role }}</span>
+      <a href="{{ url_for('logout') }}" style="margin-left: 10px;">Deconnexion</a>
+    </div>
+  </nav>
+  {% endif %}
+  <div class="container">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash flash-{{ category }} no-print">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>
