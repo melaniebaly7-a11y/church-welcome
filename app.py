@@ -726,7 +726,12 @@ def rapports():
         historique=historique,
     )
 
+@app.route("/manifest.json")
+def manifest():
+    return app.send_static_file("manifest.json")
+
 if __name__ == "__main__":
     with app.app_context():
         assurer_pasteur_par_defaut()
     app.run(debug=True, host="0.0.0.0", port=5000)
+
