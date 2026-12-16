@@ -1,94 +1,72 @@
 ﻿{% extends "base.html" %}
-{% block title %}Rapports de Culte{% endblock %}
+{% block title %}Rapports de presence{% endblock %}
 {% block content %}
-<div class="card no-print">
-  <h2>Selectionner une date et generer le rapport</h2>
-  <form method="get" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:14px;">
+<div class="card">
+  <h3>Rapports par periode</h3>
+  <form method="get" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
     <div>
-      <label>Date du culte</label><br>
-      <input type="date" name="date" value="{{ date_str }}">
+      <label>Type de periode</label><br>
+      <select name="periode" style="min-width:190px;">
+        <option value="hebdomadaire" {% if periode == 'hebdomadaire' %}selected{% endif %}>Hebdomadaire</option>
+        <option value="mensuel" {% if periode == 'mensuel' %}selected{% endif %}>Mensuel</option>
+        <option value="trimestriel" {% if periode == 'trimestriel' %}selected{% endif %}>Trimestriel</option>
+        <option value="semestriel" {% if periode == 'semestriel' %}selected{% endif %}>Semestriel</option>
+        <option value="annuel" {% if periode == 'annuel' %}selected{% endif %}>Annuel</option>
+        <option value="date" {% if periode == 'date' %}selected{% endif %}>Date precise</option>
+      </select>
     </div>
-    <button type="submit">Afficher la date</button>
-    <button type="button" class="secondary" onclick="window.print()">Telecharger en PDF (Imprimer)</button>
-  </form>
-
-  <form method="post" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
-    <input type="hidden" name="date" value="{{ date_str }}">
     <div>
-      <label>Type / Horaire de culte</label><br>
-      <input type="text" name="type_culte" value="{{ type_suggere }}" style="min-width:260px;">
+      <label>Date de reference</label><br>
+      <input type="date" name="date" value="{{ date_ref }}">
     </div>
-    <button type="submit">Enregistrer / Synchroniser le culte</button>
+    <div>
+      <button type="submit">Afficher le rapport</button>
+    </div>
   </form>
-</div>
+  <p style="margin-top:12px; color:#475569;">
+    Periode active : <strong>{{ libelle_periode }}</strong> (du {{ date_debut.strftime('%d/%m/%Y') }} au {{ date_fin.strftime('%d/%m/%Y') }})
+  </p>
 
-<div class="card" id="rapport-imprimable">
-  <h2>Rapport de Culte — {{ date_sel.strftime('%d/%m/%Y') }}</h2>
-  <p>Programme : <strong>{{ type_suggere }}</strong></p>
-  <div class="grid">
-    <div class="stat"><span>Hommes</span><strong>{{ compteurs.hommes }}</strong></div>
-    <div class="stat"><span>Femmes</span><strong>{{ compteurs.femmes }}</strong></div>
-    <div class="stat"><span>Enfants</span><strong>{{ compteurs.enfants }}</strong></div>
-    <div class="stat"><span>Visiteurs</span><strong>{{ compteurs.visiteurs }}</strong></div>
-    <div class="stat"><span>Total General</span><strong>{{ compteurs.total }}</strong></div>
+  <div class="grid" style="margin-top:14px;">
+    <div class="stat"><span>Hommes</span><strong>{{ totaux.hommes }}</strong></div>
+    <div class="stat"><span>Femmes</span><strong>{{ totaux.femmes }}</strong></div>
+    <div class="stat"><span>Enfants</span><strong>{{ totaux.enfants }}</strong></div>
+    <div class="stat"><span>Visiteurs</span><strong>{{ totaux.visiteurs }}</strong></div>
+    <div class="stat"><span>Total general</span><strong>{{ totaux.total }}</strong></div>
   </div>
-
-  <h3 style="margin-top:20px;">Liste des presences du jour ({{ presences|length }})</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Heure</th>
-        <th>Code</th>
-        <th>Identite</th>
-        <th>Type</th>
-        <th>Mode</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for p in presences %}
-      <tr>
-        <td>{{ p.heure_arrivee.strftime('%H:%M:%S') }}</td>
-        <td>{{ p.membre.code_membre }}</td>
-        <td>{{ p.membre.nom }} {{ p.membre.prenom }}</td>
-        <td>{{ p.membre.type_membre }}</td>
-        <td>{{ p.mode_enregistrement }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5">Aucune presence pour cette date.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
 </div>
 
-<div class="card no-print">
-  <h3>Historique des cultes enregistres</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Date</th>
-        <th>Type / Horaire</th>
-        <th>Hommes</th>
-        <th>Femmes</th>
-        <th>Enfants</th>
-        <th>Visiteurs</th>
-        <th>Total</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for h in historique %}
-      <tr>
-        <td><a href="{{ url_for('rapports', date=h.date.isoformat()) }}">{{ h.date.strftime('%d/%m/%Y') }}</a></td>
-        <td>{{ h.type_culte }}</td>
-        <td>{{ h.total_hommes }}</td>
-        <td>{{ h.total_femmes }}</td>
-        <td>{{ h.total_enfants }}</td>
-        <td>{{ h.total_visiteurs }}</td>
-        <td><strong>{{ h.total_general }}</strong></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="7">Aucun culte enregistre.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="card">
+  <h3>Synthese par date sur la periode ({{ cultes|length }})</h3>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Programme / Culte</th>
+          <th>Hommes</th>
+          <th>Femmes</th>
+          <th>Enfants</th>
+          <th>Visiteurs</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cultes %}
+        <tr>
+          <td>{{ c.date.strftime('%d/%m/%Y') }}</td>
+          <td>{{ c.type_culte }}</td>
+          <td>{{ c.hommes }}</td>
+          <td>{{ c.femmes }}</td>
+          <td>{{ c.enfants }}</td>
+          <td>{{ c.visiteurs }}</td>
+          <td><strong>{{ c.total }}</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">Aucune presence enregistree sur cette periode.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

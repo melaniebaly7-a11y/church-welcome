@@ -1,0 +1,106 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Carte Membre{% if membre %} - {{ membre.code_membre }}{% endif %}</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card-box {
+      width: 100%;
+      max-width: 390px;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1);
+    }
+    .header-band {
+      background: linear-gradient(90deg, #0284c7, #0d9488);
+      color: #ffffff;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+    }
+    .avatar {
+      width: 96px;
+      height: 96px;
+      object-fit: cover;
+      border-radius: 50%;
+      border: 3px solid #0284c7;
+      margin-bottom: 8px;
+    }
+    .code-badge {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #0369a1;
+      margin-top: 6px;
+    }
+    .qr-box {
+      margin: 14px 0 6px;
+    }
+    .qr-box img {
+      width: 180px;
+      height: 180px;
+    }
+    .meta {
+      color: #475569;
+      font-size: 14px;
+      margin: 4px 0;
+    }
+    .btn-print {
+      margin-top: 16px;
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .btn-print { display: none; }
+      .card-box { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card-box">
+    <div class="header-band">CARTE DE MEMBRE - ACCUEIL EGLISE</div>
+    {% if membre %}
+      {% if membre.photo %}
+        <img class="avatar" src="{{ url_for('static', filename=membre.photo) }}" alt="Photo membre">
+      {% endif %}
+      <h2 style="margin: 6px 0;">{{ membre.nom }} {{ membre.postnom or '' }} {{ membre.prenom }}</h2>
+      <p class="meta">Type : {{ membre.type_membre }} | Sexe : {{ membre.sexe }}</p>
+      {% if membre.quartier %}
+        <p class="meta">Quartier : {{ membre.quartier }}</p>
+      {% endif %}
+      <div class="qr-box">
+        {% if qr_rel %}
+          <img src="{{ url_for('static', filename=qr_rel) }}" alt="QR Code {{ membre.code_membre }}">
+        {% endif %}
+        <div class="code-badge">{{ membre.code_membre }}</div>
+      </div>
+      <button class="btn-print" onclick="window.print()">Imprimer la carte</button>
+    {% else %}
+      <p class="meta">Carte introuvable pour le code : <strong>{{ code_demande }}</strong></p>
+    {% endif %}
+  </div>
+</body>
+</html>

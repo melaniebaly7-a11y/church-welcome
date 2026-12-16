@@ -1,9 +1,9 @@
 ﻿{% extends "base.html" %}
-{% block title %}Nouveaux Visiteurs{% endblock %}
+{% block title %}Visiteurs{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>Enregistrer un nouveau visiteur</h2>
-  <form method="post" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end;">
+  <h3>Enregistrer un nouveau visiteur</h3>
+  <form method="post" enctype="multipart/form-data" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:10px; align-items:end;">
     <div>
       <label>Nom *</label><br>
       <input type="text" name="nom" required style="width:100%; box-sizing:border-box;">
@@ -17,74 +17,86 @@
       <input type="text" name="prenom" required style="width:100%; box-sizing:border-box;">
     </div>
     <div>
-      <label>Sexe *</label><br>
+      <label>Sexe</label><br>
       <select name="sexe" style="width:100%; box-sizing:border-box;">
-        <option value="M">Homme (M)</option>
-        <option value="F">Femme (F)</option>
+        <option value="M">Masculin (M)</option>
+        <option value="F">Feminin (F)</option>
       </select>
     </div>
     <div>
       <label>Telephone</label><br>
-      <input type="text" name="telephone" placeholder="+243..." style="width:100%; box-sizing:border-box;">
+      <input type="text" name="telephone" style="width:100%; box-sizing:border-box;">
     </div>
     <div>
       <label>Quartier</label><br>
       <input type="text" name="quartier" style="width:100%; box-sizing:border-box;">
     </div>
+    <div>
+      <label>Photo du visiteur</label><br>
+      <input type="file" name="photo" accept="image/*" style="width:100%; box-sizing:border-box;">
+    </div>
     <div style="grid-column: span 2;">
-      <label>Note / Commentaire d'accueil</label><br>
-      <input type="text" name="commentaire" placeholder="Ex: Venu avec un frere, souhaite etre contacte..." style="width:100%; box-sizing:border-box;">
+      <label>Note / commentaire de suivi</label><br>
+      <input type="text" name="commentaire" placeholder="Ex. : visite pour la premiere fois, souhaite etre appele..." style="width:100%; box-sizing:border-box;">
     </div>
     <div>
-      <button type="submit" style="width:100%;">Enregistrer et generer QR</button>
+      <button type="submit">Enregistrer visiteur</button>
     </div>
   </form>
 </div>
 
 {% if nouveau_visiteur %}
-<div class="card" style="border:2px solid #16a34a;">
-  <h3>QR Code genere pour {{ nouveau_visiteur.nom }} {{ nouveau_visiteur.prenom }} ({{ nouveau_visiteur.code_membre }})</h3>
-  <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:center;">
-    <img src="{{ url_for('static', filename=qr_rel) }}" alt="QR Visiteur" style="width:160px; height:160px;">
-    <div>
-      <p><strong>Code :</strong> {{ nouveau_visiteur.code_membre }}</p>
-      <p><strong>Telephone :</strong> {{ nouveau_visiteur.telephone or 'Non renseigne' }}</p>
-      {% set tel = (nouveau_visiteur.telephone or '') | replace('+', '') | replace(' ', '') %}
-      {% set msg = "Bienvenue " ~ nouveau_visiteur.prenom ~ " ! Votre code visiteur : " ~ nouveau_visiteur.code_membre ~ ". Carte : " ~ carte_url %}
-      <a class="btn whatsapp" target="_blank" href="https://wa.me/{{ tel }}?text={{ msg | urlencode }}">Envoyer QR par WhatsApp</a>
-      <a class="btn secondary" href="{{ url_for('carte_membre', membre_id=nouveau_visiteur.id) }}">Voir la carte</a>
-    </div>
-  </div>
+<div class="card" style="border-left: 5px solid #16a34a;">
+  <h3>Fiche visiteur creee : {{ nouveau_visiteur.prenom }} {{ nouveau_visiteur.nom }} ({{ nouveau_visiteur.code_membre }})</h3>
+  {% if nouveau_visiteur.photo %}
+    <img src="{{ url_for('static', filename=nouveau_visiteur.photo) }}" alt="Photo visiteur" style="width:84px; height:84px; object-fit:cover; border-radius:50%; margin-bottom:10px;">
+  {% endif %}
+  {% if qr_rel %}
+    <div><img src="{{ url_for('static', filename=qr_rel) }}" alt="QR visiteur" style="width:140px; height:140px;"></div>
+  {% endif %}
+  {% if carte_url %}
+    <p style="margin-top:8px;"><a class="btn" href="{{ carte_url }}" target="_blank">Ouvrir la carte QR</a></p>
+  {% endif %}
 </div>
 {% endif %}
 
 <div class="card">
   <h3>Visiteurs recents ({{ visiteurs|length }})</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Code</th>
-        <th>Identite</th>
-        <th>Sexe</th>
-        <th>Telephone</th>
-        <th>Quartier</th>
-        <th>Carte</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for v in visiteurs %}
-      <tr>
-        <td><strong>{{ v.code_membre }}</strong></td>
-        <td>{{ v.nom }} {{ v.postnom or '' }} {{ v.prenom }}</td>
-        <td>{{ v.sexe }}</td>
-        <td>{{ v.telephone or '-' }}</td>
-        <td>{{ v.quartier or '-' }}</td>
-        <td><a href="{{ url_for('carte_membre', membre_id=v.id) }}" class="btn">Carte / QR</a></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="6">Aucun visiteur enregistre.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Photo</th>
+          <th>Code</th>
+          <th>Nom complet</th>
+          <th>Sexe</th>
+          <th>Telephone</th>
+          <th>Quartier</th>
+          <th>Carte QR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in visiteurs %}
+        <tr>
+          <td>
+            {% if v.photo %}
+              <img src="{{ url_for('static', filename=v.photo) }}" alt="Photo" style="width:44px; height:44px; object-fit:cover; border-radius:50%;">
+            {% else %}
+              <span class="badge">Aucune</span>
+            {% endif %}
+          </td>
+          <td><strong>{{ v.code_membre }}</strong></td>
+          <td>{{ v.nom }} {{ v.postnom or '' }} {{ v.prenom }}</td>
+          <td>{{ v.sexe }}</td>
+          <td>{{ v.telephone or '-' }}</td>
+          <td>{{ v.quartier or '-' }}</td>
+          <td><a class="btn" href="{{ url_for('carte_membre', membre_id=v.id) }}">Voir carte</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">Aucun visiteur enregistre.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

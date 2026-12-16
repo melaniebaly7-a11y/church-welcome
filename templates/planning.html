@@ -1,61 +1,111 @@
 ﻿{% extends "base.html" %}
-{% block title %}Planning Accueil{% endblock %}
+{% block title %}Rendez-vous Pasteur{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>Planifier un service d'accueil</h2>
-  <form method="post" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
-    <input type="hidden" name="action" value="add">
+  <h3>Demander un rendez-vous avec le Pasteur (tous les jours, sans limite)</h3>
+  <form method="post" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:10px; align-items:end;">
     <div>
-      <label>Accueillant *</label><br>
-      <select name="utilisateur_id" required>
-        {% for u in accueillants %}
-          <option value="{{ u.id }}">{{ u.nom_complet }} ({{ u.role }})</option>
+      <label>Membre existant (optionnel)</label><br>
+      <select name="membre_id" style="width:100%; box-sizing:border-box;">
+        <option value="">-- Fidele / saisie libre --</option>
+        {% for m in membres_liste %}
+          <option value="{{ m.id }}">{{ m.nom }} {{ m.prenom }} ({{ m.code_membre }})</option>
         {% endfor %}
       </select>
     </div>
     <div>
-      <label>Date de service *</label><br>
-      <input type="date" name="date_service" value="{{ today_str }}" required>
+      <label>Nom du membre / fidele *</label><br>
+      <input type="text" name="nom_fidele" placeholder="Ex. : Jean Kabeya" style="width:100%; box-sizing:border-box;">
     </div>
     <div>
-      <label>Poste d'accueil *</label><br>
-      <input type="text" name="poste_accueil" placeholder="Ex: Entree Principale, Enfants, VIP" required>
+      <label>Telephone</label><br>
+      <input type="text" name="telephone" placeholder="+243..." style="width:100%; box-sizing:border-box;">
     </div>
-    <button type="submit">Ajouter au planning</button>
+    <div>
+      <label>Date souhaitee *</label><br>
+      <input type="date" name="date_service" value="{{ today_str }}" required style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Objet / motif *</label><br>
+      <input type="text" name="poste_accueil" value="Entretien pastoral" required style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <label>Notes</label><br>
+      <input type="text" name="notes" placeholder="Precisions..." style="width:100%; box-sizing:border-box;">
+    </div>
+    <div>
+      <button type="submit">Enregistrer la demande</button>
+    </div>
   </form>
 </div>
 
 <div class="card">
-  <h3>Calendrier des services ({{ plannings|length }})</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Date</th>
-        <th>Poste d'accueil</th>
-        <th>Accueillant</th>
-        <th>Role</th>
-        <th>Action</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for p in plannings %}
-      <tr>
-        <td><strong>{{ p.date_service.strftime('%d/%m/%Y') }}</strong></td>
-        <td>{{ p.poste_accueil }}</td>
-        <td>{{ p.accueillant.nom_complet }}</td>
-        <td><span class="badge">{{ p.accueillant.role }}</span></td>
-        <td>
-          <form method="post" style="display:inline;">
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="planning_id" value="{{ p.id }}">
-            <button type="submit" class="danger">Supprimer</button>
-          </form>
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5">Aucun planning enregistre.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <h3>Journal des rendez-vous avec le Pasteur ({{ rendez_vous|length }})</h3>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Personne</th>
+          <th>Telephone</th>
+          <th>Motif & Notes</th>
+          <th>Decision Pasteur</th>
+          <th>Modifier / Supprimer</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rendez_vous %}
+        <tr>
+          <td><strong>{{ r.date_service.strftime('%d/%m/%Y') }}</strong></td>
+          <td>{{ r.nom_fidele or (r.membre.prenom ~ ' ' ~ r.membre.nom if r.membre else '-') }}</td>
+          <td>{{ r.telephone or (r.membre.telephone if r.membre else '-') }}</td>
+          <td>
+            <strong>{{ r.poste_accueil }}</strong>
+            {% if r.notes %}<br><span style="color:#64748b; font-size:12px;">{{ r.notes }}</span>{% endif %}
+          </td>
+          <td>
+            <span class="badge">{{ r.statut }}</span>
+            {% if est_pasteur %}
+              <div style="display:flex; gap:4px; margin-top:6px; flex-wrap:wrap;">
+                <form method="post" style="display:inline;">
+                  <input type="hidden" name="action" value="decision">
+                  <input type="hidden" name="planning_id" value="{{ r.id }}">
+                  <input type="hidden" name="statut" value="Accepte">
+                  <button type="submit" style="padding:5px 9px; font-size:12px;">Accepter</button>
+                </form>
+                <form method="post" style="display:inline;">
+                  <input type="hidden" name="action" value="decision">
+                  <input type="hidden" name="planning_id" value="{{ r.id }}">
+                  <input type="hidden" name="statut" value="Refuse">
+                  <button type="submit" class="danger" style="padding:5px 9px; font-size:12px;">Refuser</button>
+                </form>
+              </div>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" style="display:flex; flex-direction:column; gap:5px; min-width:220px;">
+              <input type="hidden" name="action" value="edit">
+              <input type="hidden" name="planning_id" value="{{ r.id }}">
+              <input type="date" name="date_service" value="{{ r.date_service.isoformat() }}" style="padding:5px;">
+              <input type="text" name="nom_fidele" value="{{ r.nom_fidele or '' }}" placeholder="Nom" style="padding:5px;">
+              <input type="text" name="poste_accueil" value="{{ r.poste_accueil }}" placeholder="Motif" style="padding:5px;">
+              <input type="text" name="notes" value="{{ r.notes or '' }}" placeholder="Notes" style="padding:5px;">
+              <div style="display:flex; gap:6px;">
+                <button type="submit" class="secondary" style="padding:5px 10px; font-size:12px;">Modifier</button>
+              </div>
+            </form>
+            <form method="post" onsubmit="return confirm('Supprimer ce rendez-vous ?');" style="margin-top:5px;">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="planning_id" value="{{ r.id }}">
+              <button type="submit" class="danger" style="padding:5px 10px; font-size:12px;">Supprimer</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Aucun rendez-vous enregistre.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

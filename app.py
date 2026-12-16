@@ -1,8 +1,9 @@
 ﻿import os
+import re
 import uuid
 from datetime import date, datetime, timedelta, time
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import qrcode
@@ -16,6 +17,11 @@ app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "ch
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["UPLOAD_FOLDER"] = os.path.join(basedir, "static", "uploads")
 app.config["QR_FOLDER"] = os.path.join(basedir, "static", "qrcodes")
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+if os.environ.get("RENDER") or os.environ.get("FLASK_ENV") == "production":
+    app.config["SESSION_COOKIE_SECURE"] = True
 
 db.init_app(app)
 
@@ -23,13 +29,14 @@ with app.app_context():
     assurer_pasteur_par_defaut()
 
 HORAIRES_EGLISE = {
-    "reception_pasteur": "Mercredi : 10h00 - 14h00",
+    "reception_pasteur": "Sur rendez-vous avec le Pasteur (tous les jours)",
     "cultes": [
         {"jour": "Jeudi", "weekday": 3, "horaire": "16h00 - 17h45", "libelle": "Culte du Jeudi (16h00 - 17h45)"},
         {"jour": "Vendredi", "weekday": 4, "horaire": "16h00 - 17h45", "libelle": "Culte du Vendredi (16h00 - 17h45)"},
         {"jour": "Dimanche", "weekday": 6, "horaire": "09h00 - 12h00", "libelle": "Culte du Dimanche (09h00 - 12h00)"},
     ],
 }
+
 
 def libelle_culte_par_date(date_c):
     wd = date_c.weekday()
@@ -41,13 +48,12 @@ def libelle_culte_par_date(date_c):
         return "Culte du Dimanche (09h00 - 12h00)"
     return f"Culte ({date_c.strftime('%A')})"
 
+
 def statut_programme_actuel(maintenant=None):
     if maintenant is None:
         maintenant = datetime.now()
     wd = maintenant.weekday()
     t = maintenant.time()
-    if wd == 2 and time(10, 0) <= t <= time(14, 0):
-        return "Reception du Pasteur en cours (Mercredi 10h - 14h)"
     if wd == 3 and time(16, 0) <= t <= time(17, 45):
         return "Culte du Jeudi en cours (16h00 - 17h45)"
     if wd == 4 and time(16, 0) <= t <= time(17, 45):
@@ -55,6 +61,7 @@ def statut_programme_actuel(maintenant=None):
     if wd == 6 and time(9, 0) <= t <= time(12, 0):
         return "Culte du Dimanche en cours (09h00 - 12h00)"
     return None
+
 
 def generer_code_membre():
     dernier = Membre.query.order_by(Membre.id.desc()).first()
@@ -65,13 +72,39 @@ def generer_code_membre():
         code = f"EGL-{prochain:05d}"
     return code
 
+
+def extraire_code_membre(texte):
+    if not texte:
+        return ""
+    val = texte.strip().upper()
+    match = re.search(r"EGL-\d{3,8}", val)
+    if match:
+        return match.group(0)
+    return val
+
+
+def chercher_membre_par_code(code_brut):
+    code = extraire_code_membre(code_brut)
+    if not code:
+        return None
+    m = Membre.query.filter(db.func.upper(Membre.code_membre) == code).first()
+    if m:
+        return m
+    digits = re.sub(r"\D", "", code)
+    if digits:
+        candidat = f"EGL-{int(digits):05d}"
+        return Membre.query.filter(db.func.upper(Membre.code_membre) == candidat).first()
+    return None
+
+
 def assurer_qr_code(code_membre):
     os.makedirs(app.config["QR_FOLDER"], exist_ok=True)
     chemin = os.path.join(app.config["QR_FOLDER"], f"{code_membre}.png")
-    if not os.path.exists(chemin):
-        img = qrcode.make(code_membre)
-        img.save(chemin)
+    contenu_qr = url_for("carte_publique", code_membre=code_membre, _external=True)
+    img = qrcode.make(contenu_qr)
+    img.save(chemin)
     return f"qrcodes/{code_membre}.png"
+
 
 def sauver_photo(fichier):
     if not fichier or not fichier.filename:
@@ -83,6 +116,7 @@ def sauver_photo(fichier):
     nom = f"{uuid.uuid4().hex}{ext}"
     fichier.save(os.path.join(app.config["UPLOAD_FOLDER"], nom))
     return f"uploads/{nom}"
+
 
 def calcul_compteurs_date(date_c):
     presences = Presence.query.filter_by(date_culte=date_c).all()
@@ -107,6 +141,7 @@ def calcul_compteurs_date(date_c):
         "total": len(presences),
     }
 
+
 def synchroniser_culte(date_c, type_culte=None):
     c = calcul_compteurs_date(date_c)
     culte = Culte.query.filter_by(date=date_c).first()
@@ -122,6 +157,7 @@ def synchroniser_culte(date_c, type_culte=None):
     culte.total_general = c["total"]
     db.session.commit()
     return culte
+
 
 def enregistrer_presence_membre(membre, mode="Manuel", date_c=None):
     if date_c is None:
@@ -149,11 +185,13 @@ def enregistrer_presence_membre(membre, mode="Manuel", date_c=None):
     synchroniser_culte(date_c)
     return cible, enregistres
 
+
 def dernier_dimanche(ref_date=None):
     if ref_date is None:
         ref_date = date.today()
     offset = (ref_date.weekday() + 1) % 7
     return ref_date - timedelta(days=offset)
+
 
 def absents_trois_dimanches(ref_date=None):
     d0 = dernier_dimanche(ref_date)
@@ -163,6 +201,51 @@ def absents_trois_dimanches(ref_date=None):
     }
     membres_actifs = Membre.query.filter(Membre.type_membre != "Visiteur").all()
     return [m for m in membres_actifs if m.id not in presents_ids]
+
+
+def calculer_borne_periode(periode, date_ref):
+    if periode == "hebdomadaire":
+        debut = date_ref - timedelta(days=date_ref.weekday())
+        fin = debut + timedelta(days=6)
+        libelle = f"Hebdomadaire ({debut.strftime('%d/%m/%Y')} - {fin.strftime('%d/%m/%Y')})"
+    elif periode == "trimestriel":
+        trimestre_idx = (date_ref.month - 1) // 3
+        mois_debut = trimestre_idx * 3 + 1
+        debut = date(date_ref.year, mois_debut, 1)
+        mois_fin = mois_debut + 2
+        if mois_fin == 12:
+            fin = date(date_ref.year, 12, 31)
+        else:
+            fin = date(date_ref.year, mois_fin + 1, 1) - timedelta(days=1)
+        libelle = f"Trimestriel T{trimestre_idx + 1} {date_ref.year} ({debut.strftime('%d/%m/%Y')} - {fin.strftime('%d/%m/%Y')})"
+    elif periode == "semestriel":
+        if date_ref.month <= 6:
+            debut = date(date_ref.year, 1, 1)
+            fin = date(date_ref.year, 6, 30)
+            sem = 1
+        else:
+            debut = date(date_ref.year, 7, 1)
+            fin = date(date_ref.year, 12, 31)
+            sem = 2
+        libelle = f"Semestriel S{sem} {date_ref.year} ({debut.strftime('%d/%m/%Y')} - {fin.strftime('%d/%m/%Y')})"
+    elif periode == "annuel":
+        debut = date(date_ref.year, 1, 1)
+        fin = date(date_ref.year, 12, 31)
+        libelle = f"Annuel {date_ref.year}"
+    elif periode == "date":
+        debut = date_ref
+        fin = date_ref
+        libelle = f"Date precise ({date_ref.strftime('%d/%m/%Y')})"
+    else:
+        periode = "mensuel"
+        debut = date(date_ref.year, date_ref.month, 1)
+        if date_ref.month == 12:
+            fin = date(date_ref.year, 12, 31)
+        else:
+            fin = date(date_ref.year, date_ref.month + 1, 1) - timedelta(days=1)
+        libelle = f"Mensuel ({debut.strftime('%m/%Y')})"
+    return periode, debut, fin, libelle
+
 
 def login_required(f):
     @wraps(f)
@@ -177,6 +260,7 @@ def login_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return decorated
+
 
 def roles_required(*roles):
     def decorator(f):
@@ -195,6 +279,7 @@ def roles_required(*roles):
         return decorated
     return decorator
 
+
 @app.context_processor
 def inject_user():
     current_user = None
@@ -205,6 +290,17 @@ def inject_user():
         "horaires_eglise": HORAIRES_EGLISE,
         "statut_actuel": statut_programme_actuel(),
     }
+
+
+@app.route("/manifest.json")
+def manifest_file():
+    return send_from_directory(basedir, "manifest.json", mimetype="application/json")
+
+
+@app.route("/sw.js")
+def sw_file():
+    return send_from_directory(basedir, "sw.js", mimetype="application/javascript")
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -218,6 +314,7 @@ def login():
             if not user.actif:
                 flash("Votre compte est desactive. Contactez le Pasteur.", "danger")
                 return render_template("login.html")
+            session.clear()
             session["user_id"] = user.id
             session["user_nom"] = user.nom_complet
             session["user_role"] = user.role
@@ -226,11 +323,13 @@ def login():
         flash("Identifiant ou mot de passe incorrect.", "danger")
     return render_template("login.html")
 
+
 @app.route("/logout")
 def logout():
     session.clear()
     flash("Vous etes deconnecte.", "info")
     return redirect(url_for("login"))
+
 
 @app.route("/")
 @login_required
@@ -273,6 +372,7 @@ def dashboard():
         d_prec=d_prec,
     )
 
+
 @app.route("/admin", methods=["GET", "POST"])
 @roles_required("Pasteur")
 def admin():
@@ -280,6 +380,7 @@ def admin():
 
     if request.method == "POST":
         action = request.form.get("action")
+        pasteurs_actifs = Utilisateur.query.filter_by(role="Pasteur", actif=True).count()
 
         if action == "update_self":
             if admin_actuel:
@@ -290,6 +391,8 @@ def admin():
 
                 if not nouveau_nom or not nouvel_id:
                     flash("Le nom complet et l'identifiant sont obligatoires.", "danger")
+                elif nouveau_mdp.strip() and len(nouveau_mdp.strip()) < 8:
+                    flash("Le nouveau mot de passe doit contenir au moins 8 caracteres.", "danger")
                 else:
                     doublon = Utilisateur.query.filter(
                         Utilisateur.identifiant == nouvel_id,
@@ -302,7 +405,7 @@ def admin():
                         admin_actuel.identifiant = nouvel_id
                         admin_actuel.email = nouvel_email or None
                         if nouveau_mdp.strip():
-                            admin_actuel.mot_de_passe = generate_password_hash(nouveau_mdp)
+                            admin_actuel.mot_de_passe = generate_password_hash(nouveau_mdp.strip())
                         db.session.commit()
                         session["user_nom"] = admin_actuel.nom_complet
                         flash("Vos identifiants administrateur ont ete mis a jour.", "success")
@@ -317,6 +420,8 @@ def admin():
                 role = "Accueillant"
             if not nom_complet or not identifiant or not mot_de_passe:
                 flash("Nom, identifiant et mot de passe sont obligatoires.", "danger")
+            elif len(mot_de_passe) < 8:
+                flash("Le mot de passe doit contenir au moins 8 caracteres.", "danger")
             elif Utilisateur.query.filter_by(identifiant=identifiant).first():
                 flash("Cet identifiant existe deja.", "danger")
             else:
@@ -359,9 +464,12 @@ def admin():
             nouveau_mdp = request.form.get("nouveau_mdp", "")
             cible = db.session.get(Utilisateur, user_id)
             if cible and nouveau_mdp:
-                cible.mot_de_passe = generate_password_hash(nouveau_mdp)
-                db.session.commit()
-                flash(f"Mot de passe mis a jour pour {cible.identifiant}.", "success")
+                if len(nouveau_mdp) < 8:
+                    flash("Le mot de passe doit contenir au moins 8 caracteres.", "danger")
+                else:
+                    cible.mot_de_passe = generate_password_hash(nouveau_mdp)
+                    db.session.commit()
+                    flash(f"Mot de passe mis a jour pour {cible.identifiant}.", "success")
 
         elif action == "toggle":
             user_id = request.form.get("user_id", type=int)
@@ -369,6 +477,8 @@ def admin():
             if cible:
                 if cible.id == session.get("user_id") and cible.actif:
                     flash("Vous ne pouvez pas desactiver votre propre compte actif.", "warning")
+                elif cible.role == "Pasteur" and cible.actif and pasteurs_actifs <= 1:
+                    flash("Impossible de desactiver le dernier compte Pasteur actif.", "danger")
                 else:
                     cible.actif = not cible.actif
                     db.session.commit()
@@ -379,14 +489,18 @@ def admin():
             nouveau_role = request.form.get("role")
             cible = db.session.get(Utilisateur, user_id)
             if cible and nouveau_role in ("Pasteur", "Responsable Accueil", "Accueillant"):
-                cible.role = nouveau_role
-                db.session.commit()
-                flash("Role mis a jour.", "success")
+                if cible.role == "Pasteur" and nouveau_role != "Pasteur" and cible.actif and pasteurs_actifs <= 1:
+                    flash("Impossible de retirer le role Pasteur au dernier Pasteur actif.", "danger")
+                else:
+                    cible.role = nouveau_role
+                    db.session.commit()
+                    flash("Role mis a jour.", "success")
 
         return redirect(url_for("admin"))
 
     utilisateurs = Utilisateur.query.order_by(Utilisateur.id.asc()).all()
     return render_template("admin.html", utilisateurs=utilisateurs, admin_actuel=admin_actuel)
+
 
 @app.route("/membres", methods=["GET", "POST"])
 @login_required
@@ -450,6 +564,34 @@ def membres():
     parents = Membre.query.filter(Membre.type_membre != "Enfant").order_by(Membre.nom.asc()).all()
     return render_template("membres.html", membres=liste_membres, parents=parents, q=q)
 
+
+@app.route("/membres/<int:membre_id>/supprimer", methods=["POST"])
+@login_required
+def supprimer_membre(membre_id):
+    m = db.session.get(Membre, membre_id)
+    if not m:
+        flash("Membre introuvable.", "danger")
+        return redirect(url_for("membres"))
+
+    dates_impactees = {p.date_culte for p in m.presences}
+    for enfant in list(m.enfants):
+        enfant.parent_id = None
+
+    PlanningAccueil.query.filter_by(membre_id=m.id).update({"membre_id": None})
+    Suivi.query.filter_by(membre_id=m.id).delete()
+    Presence.query.filter_by(membre_id=m.id).delete()
+
+    nom_complet = f"{m.prenom} {m.nom} ({m.code_membre})"
+    db.session.delete(m)
+    db.session.commit()
+
+    for d_c in dates_impactees:
+        synchroniser_culte(d_c)
+
+    flash(f"Membre supprime : {nom_complet}.", "success")
+    return redirect(url_for("membres"))
+
+
 @app.route("/membres/<int:membre_id>/modifier", methods=["GET", "POST"])
 @login_required
 def modifier_membre(membre_id):
@@ -488,6 +630,7 @@ def modifier_membre(membre_id):
     parents = Membre.query.filter(Membre.type_membre != "Enfant", Membre.id != m.id).order_by(Membre.nom.asc()).all()
     return render_template("membre_edit.html", m=m, parents=parents)
 
+
 @app.route("/membres/<int:membre_id>/carte")
 @login_required
 def carte_membre(membre_id):
@@ -498,8 +641,19 @@ def carte_membre(membre_id):
 
     cible = m.parent if (m.type_membre == "Enfant" and m.parent) else m
     qr_rel = assurer_qr_code(cible.code_membre)
-    carte_url = url_for("carte_membre", membre_id=cible.id, _external=True)
+    carte_url = url_for("carte_publique", code_membre=cible.code_membre, _external=True)
     return render_template("carte_membre.html", membre=cible, qr_rel=qr_rel, carte_url=carte_url, demande_enfant=(m.id != cible.id))
+
+
+@app.route("/carte/<code_membre>")
+def carte_publique(code_membre):
+    m = chercher_membre_par_code(code_membre)
+    if not m:
+        return render_template("carte_publique.html", membre=None, qr_rel=None, code_demande=code_membre), 404
+    cible = m.parent if (m.type_membre == "Enfant" and m.parent) else m
+    qr_rel = assurer_qr_code(cible.code_membre)
+    return render_template("carte_publique.html", membre=cible, qr_rel=qr_rel, code_demande=code_membre)
+
 
 @app.route("/borne", methods=["GET", "POST"])
 @login_required
@@ -513,7 +667,7 @@ def borne():
         if membre_id:
             membre = db.session.get(Membre, membre_id)
         elif code_or_id:
-            membre = Membre.query.filter(db.func.upper(Membre.code_membre) == code_or_id.upper()).first()
+            membre = chercher_membre_par_code(code_or_id)
 
         if not membre:
             flash("Code membre introuvable.", "danger")
@@ -543,14 +697,16 @@ def borne():
     derniers = Presence.query.filter_by(date_culte=date.today()).order_by(Presence.id.desc()).limit(15).all()
     return render_template("borne.html", q=q, resultats=resultats, compteurs=compteurs, derniers=derniers)
 
+
 @app.route("/api/pointage-qr", methods=["POST"])
 @login_required
 def api_pointage_qr():
     data = request.get_json(silent=True) or {}
-    code = (data.get("code") or "").strip().upper()
+    code_brut = (data.get("code") or "").strip()
+    code = extraire_code_membre(code_brut)
     if not code:
         return jsonify({"ok": False, "message": "Code QR vide."}), 400
-    membre = Membre.query.filter(db.func.upper(Membre.code_membre) == code).first()
+    membre = chercher_membre_par_code(code)
     if not membre:
         return jsonify({"ok": False, "message": f"Code {code} introuvable."}), 404
 
@@ -562,6 +718,7 @@ def api_pointage_qr():
     else:
         msg = f"Deja pointe : {cible.prenom} {cible.nom} ({cible.code_membre})"
     return jsonify({"ok": True, "message": msg, "compteurs": compteurs})
+
 
 @app.route("/visiteurs", methods=["GET", "POST"])
 @login_required
@@ -578,6 +735,7 @@ def visiteurs():
         telephone = request.form.get("telephone", "").strip()
         quartier = request.form.get("quartier", "").strip()
         commentaire = request.form.get("commentaire", "").strip()
+        photo_path = sauver_photo(request.files.get("photo"))
 
         if not nom or not prenom:
             flash("Le nom et le prenom du visiteur sont obligatoires.", "danger")
@@ -592,6 +750,7 @@ def visiteurs():
                 telephone=telephone or None,
                 quartier=quartier or None,
                 type_membre="Visiteur",
+                photo=photo_path,
             )
             db.session.add(v)
             db.session.flush()
@@ -611,11 +770,11 @@ def visiteurs():
             synchroniser_culte(date.today())
 
             qr_rel = assurer_qr_code(v.code_membre)
-            carte_url = url_for("carte_membre", membre_id=v.id, _external=True)
+            carte_url = url_for("carte_publique", code_membre=v.code_membre, _external=True)
             nouveau_visiteur = v
             flash(f"Nouveau visiteur enregistre ({v.code_membre}) et ajoute au suivi.", "success")
 
-    liste_visiteurs = Membre.query.filter_by(type_membre="Visiteur").order_by(Membre.id.desc()).limit(25).all()
+    liste_visiteurs = Membre.query.filter_by(type_membre="Visiteur").order_by(Membre.id.desc()).limit(30).all()
     return render_template(
         "visiteurs.html",
         visiteurs=liste_visiteurs,
@@ -624,122 +783,214 @@ def visiteurs():
         carte_url=carte_url,
     )
 
+
 @app.route("/planning", methods=["GET", "POST"])
 @login_required
 def planning():
+    user_actuel = db.session.get(Utilisateur, session.get("user_id"))
+    est_pasteur = bool(user_actuel and user_actuel.role == "Pasteur")
+
     if request.method == "POST":
         action = request.form.get("action", "add")
+
         if action == "delete":
             pid = request.form.get("planning_id", type=int)
             p = db.session.get(PlanningAccueil, pid)
             if p:
                 db.session.delete(p)
                 db.session.commit()
-                flash("Affectation supprimee.", "info")
-        else:
-            utilisateur_id = request.form.get("utilisateur_id", type=int)
-            date_str = request.form.get("date_service", "")
-            poste = request.form.get("poste_accueil", "").strip()
-            try:
-                d_serv = date.fromisoformat(date_str)
-            except ValueError:
-                d_serv = None
-            if not utilisateur_id or not d_serv or not poste:
-                flash("Veuillez renseigner l'accueillant, la date et le poste.", "danger")
-            else:
-                db.session.add(PlanningAccueil(
-                    utilisateur_id=utilisateur_id,
-                    date_service=d_serv,
-                    poste_accueil=poste,
-                ))
+                flash("Demande de rendez-vous supprimee.", "success")
+            return redirect(url_for("planning"))
+
+        if action == "decision":
+            if not est_pasteur:
+                flash("Seul le Pasteur peut accepter ou refuser une demande de rendez-vous.", "warning")
+                return redirect(url_for("planning"))
+            pid = request.form.get("planning_id", type=int)
+            statut_cible = request.form.get("statut", "En attente")
+            p = db.session.get(PlanningAccueil, pid)
+            if p and statut_cible in ("En attente", "Accepte", "Refuse"):
+                p.statut = statut_cible
                 db.session.commit()
-                flash("Planning d'accueil enregistre.", "success")
+                flash(f"Statut mis a jour : {statut_cible}.", "success")
+            return redirect(url_for("planning"))
+
+        if action == "edit":
+            pid = request.form.get("planning_id", type=int)
+            p = db.session.get(PlanningAccueil, pid)
+            if p:
+                date_str = request.form.get("date_service", "").strip()
+                motif = request.form.get("poste_accueil", "").strip()
+                nom_fidele = request.form.get("nom_fidele", "").strip()
+                telephone = request.form.get("telephone", "").strip()
+                notes = request.form.get("notes", "").strip()
+                try:
+                    p.date_service = date.fromisoformat(date_str)
+                except ValueError:
+                    flash("Date de rendez-vous invalide.", "danger")
+                    return redirect(url_for("planning"))
+                if motif:
+                    p.poste_accueil = motif
+                if nom_fidele:
+                    p.nom_fidele = nom_fidele
+                p.telephone = telephone or None
+                p.notes = notes or None
+                if est_pasteur and request.form.get("statut") in ("En attente", "Accepte", "Refuse"):
+                    p.statut = request.form.get("statut")
+                db.session.commit()
+                flash("Rendez-vous modifie.", "success")
+            return redirect(url_for("planning"))
+
+        membre_id = request.form.get("membre_id", type=int)
+        nom_fidele = request.form.get("nom_fidele", "").strip()
+        telephone = request.form.get("telephone", "").strip()
+        date_str = request.form.get("date_service", "").strip()
+        motif = request.form.get("poste_accueil", "").strip() or "Entretien pastoral"
+        notes = request.form.get("notes", "").strip()
+
+        membre = db.session.get(Membre, membre_id) if membre_id else None
+        if membre and not nom_fidele:
+            nom_fidele = f"{membre.prenom} {membre.nom}".strip()
+        if membre and not telephone:
+            telephone = membre.telephone or ""
+
+        try:
+            date_rdv = date.fromisoformat(date_str) if date_str else date.today()
+        except ValueError:
+            flash("Date invalide.", "danger")
+            return redirect(url_for("planning"))
+
+        if not nom_fidele:
+            flash("Selectionnez un membre ou saisissez le nom du fidele.", "danger")
+            return redirect(url_for("planning"))
+
+        rdv = PlanningAccueil(
+            utilisateur_id=user_actuel.id if user_actuel else None,
+            membre_id=membre.id if membre else None,
+            nom_fidele=nom_fidele,
+            telephone=telephone or None,
+            date_service=date_rdv,
+            poste_accueil=motif,
+            statut="En attente",
+            notes=notes or None,
+        )
+        db.session.add(rdv)
+        db.session.commit()
+        flash("Demande de rendez-vous avec le Pasteur enregistree.", "success")
         return redirect(url_for("planning"))
 
-    accueillants = Utilisateur.query.filter_by(actif=True).order_by(Utilisateur.nom_complet.asc()).all()
-    plannings = PlanningAccueil.query.order_by(PlanningAccueil.date_service.desc(), PlanningAccueil.id.desc()).all()
-    return render_template("planning.html", accueillants=accueillants, plannings=plannings, today_str=date.today().isoformat())
+    membres_liste = Membre.query.order_by(Membre.nom.asc(), Membre.prenom.asc()).all()
+    rendez_vous = PlanningAccueil.query.order_by(PlanningAccueil.date_service.asc(), PlanningAccueil.id.desc()).all()
+    return render_template(
+        "planning.html",
+        rendez_vous=rendez_vous,
+        membres_liste=membres_liste,
+        today_str=date.today().isoformat(),
+        est_pasteur=est_pasteur,
+    )
+
 
 @app.route("/suivi", methods=["GET", "POST"])
 @login_required
 def suivi():
     if request.method == "POST":
+        action = request.form.get("action", "add")
+        if action == "delete":
+            sid = request.form.get("suivi_id", type=int)
+            s = db.session.get(Suivi, sid)
+            if s:
+                db.session.delete(s)
+                db.session.commit()
+                flash("Entree de suivi supprimee.", "success")
+            return redirect(url_for("suivi"))
+
         membre_id = request.form.get("membre_id", type=int)
-        suivi_id = request.form.get("suivi_id", type=int)
         statut = request.form.get("statut", "A appeler")
         commentaire = request.form.get("commentaire", "").strip()
-
-        if statut not in ("A appeler", "Appele", "Revenu", "Integre"):
-            statut = "A appeler"
-
-        if suivi_id:
-            s = db.session.get(Suivi, suivi_id)
-            if s:
-                s.statut = statut
-                s.commentaire = commentaire or s.commentaire
-                s.date_suivi = datetime.utcnow()
-                db.session.commit()
-                flash("Suivi mis a jour.", "success")
-        elif membre_id:
-            db.session.add(Suivi(
+        if not membre_id or not db.session.get(Membre, membre_id):
+            flash("Veuillez selectionner un membre ou visiteur valide.", "danger")
+        else:
+            nouveau_suivi = Suivi(
                 membre_id=membre_id,
                 statut=statut,
                 commentaire=commentaire or None,
-            ))
+                date_suivi=datetime.now(),
+            )
+            db.session.add(nouveau_suivi)
             db.session.commit()
-            flash("Nouvelle fiche de suivi ajoutee.", "success")
+            flash("Nouveau suivi ajoute a l'historique du membre.", "success")
         return redirect(url_for("suivi"))
 
-    suivis = Suivi.query.order_by(Suivi.date_suivi.desc(), Suivi.id.desc()).all()
+    membres_all = Membre.query.order_by(Membre.nom.asc(), Membre.prenom.asc()).all()
     absents = absents_trois_dimanches()
-    tous_membres = Membre.query.order_by(Membre.nom.asc()).all()
-    return render_template("suivi.html", suivis=suivis, absents=absents, tous_membres=tous_membres)
+    suivis = Suivi.query.order_by(Suivi.date_suivi.desc(), Suivi.id.desc()).all()
+    return render_template("suivi.html", membres_all=membres_all, absents=absents, suivis=suivis)
 
-@app.route("/rapports", methods=["GET", "POST"])
+
+@app.route("/rapports")
 @login_required
 def rapports():
-    date_str = request.values.get("date", date.today().isoformat())
+    periode = request.args.get("periode", "mensuel").strip().lower()
+    date_str = request.args.get("date", "").strip()
     try:
-        date_sel = date.fromisoformat(date_str)
+        date_ref = date.fromisoformat(date_str) if date_str else date.today()
     except ValueError:
-        date_sel = date.today()
+        date_ref = date.today()
 
-    if request.method == "POST":
-        type_culte = request.form.get("type_culte") or libelle_culte_par_date(date_sel)
-        synchroniser_culte(date_sel, type_culte.strip())
-        flash(f"Rapport du {date_sel.strftime('%d/%m/%Y')} enregistre / synchronise.", "success")
-        return redirect(url_for("rapports", date=date_sel.isoformat()))
+    periode, date_debut, date_fin, libelle_periode = calculer_borne_periode(periode, date_ref)
 
-    culte = Culte.query.filter_by(date=date_sel).first()
-    type_suggere = culte.type_culte if culte else libelle_culte_par_date(date_sel)
-    compteurs = calcul_compteurs_date(date_sel)
-    presences = Presence.query.filter_by(date_culte=date_sel).order_by(Presence.heure_arrivee.asc()).all()
-    historique = Culte.query.order_by(Culte.date.desc()).limit(20).all()
+    presences = Presence.query.filter(
+        Presence.date_culte >= date_debut,
+        Presence.date_culte <= date_fin,
+    ).order_by(Presence.date_culte.desc(), Presence.heure_arrivee.desc()).all()
+
+    totaux = {"hommes": 0, "femmes": 0, "enfants": 0, "visiteurs": 0, "total": 0}
+    par_date = {}
+
+    for p in presences:
+        m = p.membre
+        if not m:
+            continue
+        d_key = p.date_culte
+        if d_key not in par_date:
+            culte_obj = Culte.query.filter_by(date=d_key).first()
+            par_date[d_key] = {
+                "date": d_key,
+                "type_culte": culte_obj.type_culte if culte_obj else libelle_culte_par_date(d_key),
+                "hommes": 0,
+                "femmes": 0,
+                "enfants": 0,
+                "visiteurs": 0,
+                "total": 0,
+            }
+        if m.type_membre == "Enfant":
+            totaux["enfants"] += 1
+            par_date[d_key]["enfants"] += 1
+        elif m.type_membre == "Visiteur":
+            totaux["visiteurs"] += 1
+            par_date[d_key]["visiteurs"] += 1
+        elif m.sexe == "F":
+            totaux["femmes"] += 1
+            par_date[d_key]["femmes"] += 1
+        else:
+            totaux["hommes"] += 1
+            par_date[d_key]["hommes"] += 1
+        totaux["total"] += 1
+        par_date[d_key]["total"] += 1
+
+    cultes = sorted(par_date.values(), key=lambda item: item["date"], reverse=True)
     return render_template(
         "rapports.html",
-        date_sel=date_sel,
-        date_str=date_sel.isoformat(),
-        culte=culte,
-        type_suggere=type_suggere,
-        compteurs=compteurs,
+        periode=periode,
+        date_ref=date_ref.isoformat(),
+        date_debut=date_debut,
+        date_fin=date_fin,
+        libelle_periode=libelle_periode,
+        totaux=totaux,
+        cultes=cultes,
         presences=presences,
-        historique=historique,
     )
 
-@app.route("/manifest.json")
-def manifest():
-    return app.send_static_file("manifest.json")
-
-@app.route("/sw.js")
-def service_worker():
-    resp = app.make_response(app.send_static_file("sw.js"))
-    resp.headers["Content-Type"] = "application/javascript"
-    resp.headers["Service-Worker-Allowed"] = "/"
-    return resp
 
 if __name__ == "__main__":
-    with app.app_context():
-        assurer_pasteur_par_defaut()
-    app.run(debug=True, host="0.0.0.0", port=5000)
-
-
+    app.run(host="0.0.0.0", port=5000, debug=True)

@@ -38,7 +38,7 @@
 <div class="no-print" style="text-align:center; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
   <button onclick="window.print()">Imprimer la carte physique</button>
   {% set tel = (membre.telephone or '') | replace('+', '') | replace(' ', '') %}
-  {% set msg = "Bonjour " ~ membre.prenom ~ ", voici votre code membre d'eglise : " ~ membre.code_membre ~ ". Carte : " ~ carte_url %}
+  {% set msg = "Bonjour " ~ membre.prenom ~ ", voici votre carte membre d'eglise (" ~ membre.code_membre ~ ") : " ~ carte_url %}
   <a class="btn whatsapp" target="_blank" href="https://wa.me/{{ tel }}?text={{ msg | urlencode }}">Envoyer par WhatsApp</a>
   <a class="btn secondary" href="{{ url_for('membres') }}">Retour aux membres</a>
 </div>
